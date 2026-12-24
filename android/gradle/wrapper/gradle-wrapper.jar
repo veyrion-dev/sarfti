@@ -1,0 +1,5 @@
+Placeholder — not a real jar. The binary gradle-wrapper.jar cannot ride
+the text-only snapshot push that publishes this repository. The gradlew
+script detects this placeholder, downloads the pinned Gradle 8.10.2
+wrapper jar from the official Gradle repository, verifies its SHA-256,
+and runs from that copy. See the bootstrap block in ../gradlew.
