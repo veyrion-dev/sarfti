@@ -82,6 +82,12 @@ if [ "$(head -c 2 "$CLASSPATH" 2>/dev/null)" != "PK" ]; then
         || shasum -a 256 "$REAL_JAR" | cut -d' ' -f1 )
     [ "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ] \
         || die "ERROR: Gradle wrapper jar SHA-256 mismatch: $ACTUAL_SHA256"
+    # GradleWrapperMain derives the properties path from the jar name
+    # (.gradle-wrapper-real.jar -> .gradle-wrapper-real.properties),
+    # so copy the checked-in properties beside the downloaded jar.
+    cp "$APP_HOME/gradle/wrapper/gradle-wrapper.properties" \
+        "$APP_HOME/gradle/wrapper/.gradle-wrapper-real.properties" \
+        || die "ERROR: could not copy Gradle wrapper properties"
     CLASSPATH=$REAL_JAR
 fi
 
