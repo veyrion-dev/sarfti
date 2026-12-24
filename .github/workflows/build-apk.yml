@@ -1,0 +1,271 @@
+# Sarfti split-APK build: one file per architecture (Ahmed, 2026-12-24).
+#   sarfti-v<version>-arm64-v8a.apk    most modern phones (incl. Infinix HOT 50)
+#   sarfti-v<version>-armeabi-v7a.apk  older 32-bit phones
+#   sarfti-v<version>-x86_64.apk       x86_64 devices/emulators
+# --split-per-abi is the single ABI mechanism; android/app/build.gradle.kts
+# deliberately has no ndk.abiFilters and no packaging jniLibs excludes.
+# Every output is verified from lib/ inside the final APK: only its own ABI.
+# Manual runs (workflow_dispatch) also publish a GitHub Release with all
+# split APKs as downloadable assets. Pushes only upload a build artifact.
+name: Build Android APKs (split per ABI)
+
+on:
+  workflow_dispatch:
+    inputs:
+      previous_tag:
+        description: "Previous release tag to diff against for delta patches (empty = no patches)"
+        required: false
+        default: ""
+      release_notes_ar:
+        description: "Release notes (Arabic) for update-manifest.json"
+        required: false
+        default: ""
+      release_notes_en:
+        description: "Release notes (English) for update-manifest.json"
+        required: false
+        default: ""
+
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "android/**"
+      - "assets/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.4"
+          cache: true
+
+      # Icon PNGs are binary; a text snapshot push cannot carry them.
+      # Regenerate them from the checked-in script so the build never
+      # depends on binary files being present in the repository.
+      - name: Regenerate launcher icon PNGs
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 assets/icon/generate_icon.py
+
+      # gradle-wrapper.jar is binary too; regenerate the wrapper if the
+      # snapshot push could not carry it.
+      - name: Ensure Gradle wrapper
+        run: |
+          if [ ! -f android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            (cd android && gradle wrapper --gradle-version 8.10.2)
+          fi
+          chmod +x android/gradlew
+
+
+      # ApkDiffPatch (sisong/ApkDiffPatch, MIT, pinned tag v1.8.1):
+      # libapkpatch.so is built from source in CI so no .so binaries are
+      # committed; ApkPatch.java is copied in the same way. Both are
+      # gitignored. If this step is removed the app still builds and the
+      # updater falls back to full APK downloads.
+      - name: Fetch ApkDiffPatch (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: sisong/ApkDiffPatch
+          ref: v1.8.1
+          path: third_party/ApkDiffPatch
+
+      - name: Build ApkDiffPatch host tools and native library
+        run: |
+          set -euo pipefail
+          make -C third_party/ApkDiffPatch -j"$(nproc)" ApkNormalized ZipDiff ZipPatch
+          NDK_BUILD="$(ls -d "$ANDROID_HOME"/ndk/*/ndk-build | sort -V | tail -1)"
+          (cd third_party/ApkDiffPatch/builds/android_ndk_jni_mk && "$NDK_BUILD" APP_ABI="arm64-v8a armeabi-v7a x86_64")
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "android/app/src/main/jniLibs/$abi"
+            cp "third_party/ApkDiffPatch/builds/android_ndk_jni_mk/libs/$abi/libapkpatch.so" \
+               "android/app/src/main/jniLibs/$abi/"
+          done
+          mkdir -p android/app/src/main/java/com/github/sisong
+          cp third_party/ApkDiffPatch/builds/android_ndk_jni_mk/java/com/github/sisong/ApkPatch.java \
+             android/app/src/main/java/com/github/sisong/
+          ls -lh android/app/src/main/jniLibs/*/libapkpatch.so
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      # --no-fatal-infos: Flutter 3.50 marks package:flutter/material.dart
+      # deprecated (info only); errors and warnings still fail the build.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: Check signing secrets
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Decode signing keystore
+        if: steps.signing.outputs.present == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p android/app
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Build split release APKs
+        run: |
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          flutter build apk --release --split-per-abi \
+            --dart-define=SARFTI_UPDATE_MANIFEST_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/update-manifest.json"
+
+      - name: Verify each APK contains only its own ABI, rename, hash
+        run: |
+          set -euo pipefail
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          mkdir -p dist
+          : > dist/SHA256SUMS.txt
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            SRC="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            test -f "$SRC"
+            echo "== $SRC native libraries:"
+            unzip -l "$SRC" | grep -E 'lib/[^/]+/' || true
+            ABIS="$(unzip -l "$SRC" | grep -oE 'lib/[^/]+/' | sort -u)"
+            if [ "$ABIS" != "lib/${abi}/" ]; then
+              echo "ABI leak in $SRC: found [$ABIS], expected only lib/${abi}/" >&2
+              exit 1
+            fi
+            DST="dist/sarfti-v${VERSION}-${abi}.apk"
+            cp "$SRC" "$DST"
+            (cd dist && sha256sum "$(basename "$DST")" >> SHA256SUMS.txt)
+          done
+          cat dist/SHA256SUMS.txt
+          ls -lh dist
+
+
+      # Delta updates: released APK := apksigner(zipalign(ApkNormalized(
+      # apksigner(apk)))). Only with the real signing key; debug-signed
+      # builds skip normalization/patches (mechanics would not carry
+      # over to signed releases). Patches are per ABI, previous release
+      # APK of the same ABI -> this release APK of the same ABI, and are
+      # verified by reconstructing with ZipPatch and byte-comparing.
+      - name: Normalize, re-sign, generate delta patches and update manifest
+        if: github.event_name == 'workflow_dispatch' && steps.signing.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_TAG: ${{ inputs.previous_tag }}
+          NOTES_AR: ${{ inputs.release_notes_ar }}
+          NOTES_EN: ${{ inputs.release_notes_en }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          mkdir -p prev dist
+          if [ -n "$PREVIOUS_TAG" ]; then
+            gh release download "$PREVIOUS_TAG" --dir prev --pattern 'sarfti-*.apk' || true
+          fi
+          MANIFEST_ARGS=()
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            APK="dist/sarfti-v${VERSION}-${abi}.apk"
+            third_party/ApkDiffPatch/ApkNormalized "$APK" "dist/normalized-${abi}.apk"
+            "$BUILD_TOOLS/zipalign" -p -f 4 "dist/normalized-${abi}.apk" "dist/aligned-${abi}.apk"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks android/app/upload-keystore.jks \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "pass:$KEY_PASSWORD" \
+              --out "$APK" "dist/aligned-${abi}.apk"
+            "$BUILD_TOOLS/apksigner" verify "$APK"
+            rm -f "dist/normalized-${abi}.apk" "dist/aligned-${abi}.apk"
+            VC="$("$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -oE "versionCode='[0-9]+'" | grep -oE '[0-9]+')"
+            SPEC="${abi}:${VC}:${APK}"
+            PREV_APK="$(ls prev/sarfti-*-"${abi}".apk 2>/dev/null | head -1 || true)"
+            if [ -n "$PREV_APK" ]; then
+              PREV_VC="$("$BUILD_TOOLS/aapt2" dump badging "$PREV_APK" | grep -oE "versionCode='[0-9]+'" | grep -oE '[0-9]+')"
+              PATCH="dist/sarfti-v${VERSION}-${abi}.patch"
+              third_party/ApkDiffPatch/ZipDiff "$PREV_APK" "$APK" "$PATCH"
+              third_party/ApkDiffPatch/ZipPatch "$PREV_APK" "$PATCH" "dist/reconstructed-${abi}.apk"
+              cmp "$APK" "dist/reconstructed-${abi}.apk"
+              rm -f "dist/reconstructed-${abi}.apk"
+              echo "patch $abi: $(stat -c%s "$PATCH") bytes vs full $(stat -c%s "$APK") bytes (from versionCode $PREV_VC)"
+              SPEC="${SPEC}:${PATCH}:${PREV_VC}"
+            fi
+            MANIFEST_ARGS+=(--abi "$SPEC")
+          done
+          python3 tools/make_update_manifest.py \
+            --version "$VERSION" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${TAG}" \
+            --notes-ar "$NOTES_AR" --notes-en "$NOTES_EN" \
+            "${MANIFEST_ARGS[@]}" \
+            --out dist/update-manifest.json
+          (cd dist && sha256sum sarfti-* update-manifest.json > SHA256SUMS.txt)
+          cat dist/update-manifest.json
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarfti-split-apks
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish GitHub Release with split APKs (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          NOTES="صرفتي Sarfti v${VERSION} — اختر الملف المناسب لجهازك / pick the file for your device:
+          - arm64-v8a: most modern phones (including Infinix HOT 50)
+          - armeabi-v7a: older 32-bit phones
+          - x86_64: x86_64 devices and emulators
+          SHA256SUMS.txt lists the hash of each file."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "صرفتي Sarfti v${VERSION}" --notes "$NOTES"
+          fi
