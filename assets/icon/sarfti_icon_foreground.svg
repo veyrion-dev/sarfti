@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Adaptive-icon foreground (transparent). Mark sits inside the
+       central safe zone so circle/squircle masks never clip it. -->
+  <circle cx="660" cy="360" r="118" fill="none" stroke="#FFF6E5" stroke-width="66"/>
+  <path d="M660 455 L660 600" fill="none" stroke="#FFF6E5"
+        stroke-width="66" stroke-linecap="round"/>
+  <path d="M660 600 Q660 655 600 655 L370 655 Q278 655 270 555 Q266 492 305 455"
+        fill="none" stroke="#FFF6E5" stroke-width="92" stroke-linecap="round"/>
+  <circle cx="300" cy="335" r="95" fill="#F2B33D"/>
+  <circle cx="300" cy="335" r="58" fill="none" stroke="#0B4F3A" stroke-width="15"/>
+  <circle cx="300" cy="335" r="14" fill="#0B4F3A"/>
+</svg>

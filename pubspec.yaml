@@ -1,0 +1,41 @@
+name: sarfti
+description: "صرفتي Sarfti — Arabic-first offline expense tracker with payday-cycle budgeting."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # State management per master skill (Riverpod). BSD-3-Clause.
+  flutter_riverpod: ^3.5.0
+  # App-private documents directory (official flutter.dev plugin). BSD-3-Clause.
+  path_provider: ^2.1.7
+  # SHA-256/HMAC for backup encryption + PIN hashing (official dart.dev). BSD-3-Clause.
+  crypto: ^3.0.8
+  # AES-256-CBC for encrypted backups (wraps pointycastle). BSD-3-Clause.
+  encrypt: ^5.0.3
+  # Optional biometric unlock. BSD-3-Clause.
+  local_auth: ^3.0.4
+  # Commitment reminders + budget alerts. BSD-3-Clause.
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  # Device IANA timezone so reminders fire at local 9am. BSD-3-Clause.
+  flutter_timezone: ^5.1.1
+  # Share sheet for CSV/Excel/backup export. BSD-3-Clause.
+  share_plus: ^13.3.1
+  # Pick a backup file to restore. MIT.
+  file_picker: ^13.6.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

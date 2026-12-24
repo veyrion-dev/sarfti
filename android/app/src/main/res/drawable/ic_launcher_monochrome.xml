@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sarfti monochrome (themed) icon variant. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="66"
+        android:pathData="M542,360 a118,118 0 1,0 236,0 a118,118 0 1,0 -236,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="76"
+        android:strokeLineCap="round"
+        android:pathData="M660,455 L660,600" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="92"
+        android:strokeLineCap="round"
+        android:pathData="M660,600 Q660,655 600,655 L370,655 Q278,655 270,555 Q266,492 305,455" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="36"
+        android:pathData="M222,335 a78,78 0 1,0 156,0 a78,78 0 1,0 -156,0" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M283,335 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0" />
+</vector>

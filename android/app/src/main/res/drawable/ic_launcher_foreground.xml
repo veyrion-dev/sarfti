@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sarfti original mark: geometric Arabic saad (ص) whose baseline sweeps
+     left and curls up into a pocket holding an amber coin.
+     Source of truth: assets/icon/sarfti_icon_foreground.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- saad loop -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF6E5"
+        android:strokeWidth="66"
+        android:pathData="M542,360 a118,118 0 1,0 236,0 a118,118 0 1,0 -236,0" />
+    <!-- tooth down to baseline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF6E5"
+        android:strokeWidth="76"
+        android:strokeLineCap="round"
+        android:pathData="M660,455 L660,600" />
+    <!-- baseline sweeping left into a pocket curl -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF6E5"
+        android:strokeWidth="92"
+        android:strokeLineCap="round"
+        android:pathData="M660,600 Q660,655 600,655 L370,655 Q278,655 270,555 Q266,492 305,455" />
+    <!-- amber coin -->
+    <path
+        android:fillColor="#F2B33D"
+        android:pathData="M205,335 a95,95 0 1,0 190,0 a95,95 0 1,0 -190,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0B4F3A"
+        android:strokeWidth="15"
+        android:pathData="M242,335 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0" />
+    <path
+        android:fillColor="#0B4F3A"
+        android:pathData="M286,335 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0" />
+</vector>

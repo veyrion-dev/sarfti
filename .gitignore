@@ -1,0 +1,42 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Android
+android/local.properties
+android/key.properties
+android/app/upload-keystore.jks
+*.jks
+*.keystore
+.gradle/
+android/**/GeneratedPluginRegistrant.java
+
+# Secrets — never commit
+.env
+*.env
+credentials*
+*secret*
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local build evidence / outputs — never commit
+build-evidence/
+dist/
+*.apk
+*.aab
+
+# ApkDiffPatch: fetched and built in CI from pinned upstream source;
+# never commit the .so binaries or the copied Java file.
+third_party/
+android/app/src/main/jniLibs/
+android/app/src/main/java/com/github/sisong/

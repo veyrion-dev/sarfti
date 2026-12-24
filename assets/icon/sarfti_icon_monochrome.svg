@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Monochrome (themed icon) variant: single-colour silhouette. -->
+  <g fill="none" stroke="#000000">
+    <circle cx="660" cy="360" r="118" stroke-width="66"/>
+    <path d="M660 455 L660 600" stroke-width="66" stroke-linecap="round"/>
+    <path d="M660 600 Q660 655 600 655 L370 655 Q278 655 270 555 Q266 492 305 455"
+          stroke-width="92" stroke-linecap="round"/>
+    <circle cx="300" cy="335" r="78" stroke-width="36"/>
+  </g>
+  <circle cx="300" cy="335" r="17" fill="#000000"/>
+</svg>
