@@ -92,6 +92,7 @@ jobs:
           repository: sisong/ApkDiffPatch
           ref: v1.8.1
           path: third_party/ApkDiffPatch
+          submodules: recursive
 
       - name: Build ApkDiffPatch host tools and native library
         run: |
